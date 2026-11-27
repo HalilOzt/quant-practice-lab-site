@@ -9,7 +9,7 @@ const advancedDraw = {
   sets: [...BANK.Advanced.sets, ...BANK.Challenge.sets],
 }
 
-function shuffle(items, random) {
+export function shuffle(items, random = Math.random) {
   const copy = [...items]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
@@ -18,9 +18,11 @@ function shuffle(items, random) {
   return copy
 }
 
-export function makeSection(index, tier, excluded = [], random = Math.random) {
+export function makeSection(index, tier, excluded = [], random = Math.random, seen = new Set()) {
   const { discrete, sets } = tier === 'Advanced' ? advancedDraw : BANK[tier]
-  const set = shuffle(sets.filter(group => group.questions.every(q => !excluded.includes(q.id))), random)[0]
+  const countSeen = group => group.questions.filter(q => seen.has(q.id)).length
+  const set = shuffle(sets.filter(group => group.questions.every(q => !excluded.includes(q.id))), random)
+    .sort((a, b) => countSeen(a) - countSeen(b))[0]
   const counts = index === 0 ? [3, 4, 1, 1] : [4, 4, 2, 2]
   const groups = ['comparison', 'single', 'multiple', 'number'].map(type =>
     discrete.filter(q => q.type === type && !excluded.includes(q.id)))
@@ -31,7 +33,7 @@ export function makeSection(index, tier, excluded = [], random = Math.random) {
       const balanced = TOPICS.every(topic => chosen.some(q => q.topic === topic))
       return balanced ? chosen : null
     }
-    const pool = shuffle(groups[groupIndex], random)
+    const pool = shuffle(groups[groupIndex], random).sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)))
     function choose(start, remaining, selection) {
       if (remaining === 0) return draw(groupIndex + 1, [...chosen, ...selection])
       for (let i = start; i <= pool.length - remaining; i++) {
@@ -50,13 +52,14 @@ export function makeSection(index, tier, excluded = [], random = Math.random) {
   const comparisons = chosen.filter(q => q.type === 'comparison')
   const problems = shuffle(chosen.filter(q => q.type !== 'comparison'), random)
   const ordered = [...comparisons, ...problems.slice(0, -2), ...set.questions, ...problems.slice(-2)]
-  return { tier, ids: ordered.map(q => q.id), responses: {}, marks: [], closedBy: null }
+  return { tier, ids: ordered.map(q => q.id), responses: {}, marks: [], timeSpent: {}, closedBy: null }
 }
 
-export function newAttempt(timed, mode = 'adaptive', random = Math.random) {
+export function newAttempt(timed, mode = 'adaptive', random = Math.random, seen = new Set()) {
   return {
     version: 1, timed, mode, stage: 'ready', index: 0, cursor: 0, deadline: null,
-    sections: [makeSection(0, mode === 'challenge' ? 'Challenge' : 'Standard', [], random)],
+    preferUnseen: true,
+    sections: [makeSection(0, mode === 'challenge' ? 'Challenge' : 'Standard', [], random, seen)],
   }
 }
 
@@ -114,14 +117,14 @@ export function startSection(attempt, now = Date.now()) {
   attempt.deadline = attempt.timed ? now + SECTIONS[attempt.index].minutes * 60_000 : null
 }
 
-export function closeSection(attempt, reason, random = Math.random) {
+export function closeSection(attempt, reason, random = Math.random, seen = new Set()) {
   if (attempt.stage !== 'exam') return
   const current = attempt.sections[attempt.index]
   current.closedBy = reason
   attempt.deadline = null
   if (attempt.index === 0) {
     const tier = attempt.mode === 'challenge' ? 'Challenge' : nextTier(countCorrect(current))
-    attempt.sections.push(makeSection(1, tier, current.ids, random))
+    attempt.sections.push(makeSection(1, tier, current.ids, random, attempt.preferUnseen === false ? new Set() : seen))
     attempt.index = 1
     attempt.cursor = 0
     attempt.stage = 'ready'
