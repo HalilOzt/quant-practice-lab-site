@@ -1,5 +1,6 @@
 import { TOPICS, compare, select, multi, num, set } from './items.js'
 import { CHALLENGE } from './challenge.js'
+import { REFRESH } from './refresh.js'
 
 export { TOPICS, COMPARISONS } from './items.js'
 export const TYPES = {
@@ -150,12 +151,18 @@ const advancedSets = [
   ]),
 ]
 
-export const BANK = {
+const base = {
   Foundation: { discrete: foundation, sets: foundationSets },
   Standard: { discrete: standard, sets: standardSets },
   Advanced: { discrete: advanced, sets: advancedSets },
   Challenge: CHALLENGE,
 }
+export const BANK = Object.fromEntries(Object.entries(base).map(([tier, bank]) => [tier, {
+  discrete: [...bank.discrete, ...REFRESH[tier].discrete],
+  sets: [...bank.sets, ...REFRESH[tier].sets],
+}]))
+export const REFRESH_COUNT = Object.values(REFRESH).reduce((total, bank) =>
+  total + bank.discrete.length + bank.sets.reduce((count, group) => count + group.questions.length, 0), 0)
 export const DATA_SETS = Object.fromEntries(Object.values(BANK).flatMap(tier => tier.sets).map(item => [item.id, item]))
 export const QUESTIONS = Object.values(BANK).flatMap(tier => [...tier.discrete, ...tier.sets.flatMap(item => item.questions)])
 export const BY_ID = Object.fromEntries(QUESTIONS.map(question => [question.id, question]))

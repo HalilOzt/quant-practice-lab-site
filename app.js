@@ -1,6 +1,7 @@
-import { BANK, BY_ID, DATA_SETS, QUESTIONS, TOPICS, TYPES } from './questions.js'
+import { BANK, BY_ID, DATA_SETS, QUESTIONS, REFRESH_COUNT, TOPICS, TYPES } from './questions.js'
 import { SECTIONS, closeSection, correctAnswer, countCorrect, evaluate, isAnswered, isCorrect, makeSection, newAttempt, showAnswer, startSection } from './exam.js'
 import { DRILL_MINUTES, DRILL_SIZE, NOTEBOOK_LABELS, estimateQuant, itemsFor, mergeProgress, recordItems, topicStats, weakDrill } from './study.js'
+import { drawPlot, plotFor } from './plots.js'
 
 const app = document.querySelector('#app')
 const dialog = document.querySelector('#dialog')
@@ -16,6 +17,7 @@ const sources = [
   ['Test structure', 'https://www.ets.org/gre/test-takers/general-test/prepare/test-structure.html'],
   ['Quantitative Reasoning overview', 'https://www.ets.org/gre/test-takers/general-test/prepare/content/quantitative-reasoning.html'],
   ['Published sample questions', 'https://www.ets.org/pdfs/gre/gre-sample-questions.pdf'],
+  ['Official GRE Mini Quiz', 'https://www.ets.org/gre/gre-mini-quiz.html'],
   ['Math Review', 'https://www.in.ets.org/content/dam/ets-org/pdfs/gre/gre-math-review.pdf'],
   ['Mathematical conventions', 'https://www.cn.ets.org/pdfs/gre/gre-math-conventions.pdf'],
   ['Quantitative Reasoning diagnostic categories', 'https://grediagnostic.ets.org/GREDWeb/gred/quantitative.jsp'],
@@ -222,7 +224,7 @@ function home() {
       </section>
       <section class="card" aria-labelledby="bank-title">
         <div class="card-head"><span class="card-icon" aria-hidden="true">▤</span><div><span class="eyebrow">Question bank</span><h2 id="bank-title">${QUESTIONS.length} original questions</h2></div></div>
-        <p class="intro bank-note">Includes ${challengeCount} harder Challenge questions.</p>
+        <p class="intro bank-note">${REFRESH_COUNT} new practice questions and five new data sets.</p>
         <ul class="topic-list">${TOPICS.map((topic, i) => `<li><span class="topic-symbol" aria-hidden="true">${topics[i]}</span><strong>${topic}</strong><span>${QUESTIONS.filter(q => q.topic === topic).length} questions</span></li>`).join('')}</ul>
         <div class="bank-progress"><span id="bank-coverage">${covered} of ${QUESTIONS.length} seen</span><progress aria-labelledby="bank-coverage" value="${covered}" max="${QUESTIONS.length}"></progress></div>
         <a class="btn secondary pdf-link" href="${poolPdf}" target="_blank" rel="noopener">Download question bank PDF</a>
@@ -276,8 +278,10 @@ function stimulus(question, section = null) {
   const data = DATA_SETS[question.setId]
   const start = section ? section.ids.indexOf(data.questions[0].id) + 1 : 0
   const series = data.series ?? [data.unit]
+  const plot = plotFor(data)
   const ticks = data.kind === 'bars' ? Array.from({ length: data.max / data.step + 1 }, (_, i) => i * data.step) : []
-  const chart = data.kind === 'bars' ? `
+  const chart = plot ? `<canvas class="plot-image" width="${plot.width * 2}" height="${plot.height * 2}" data-plot="${data.id}" aria-hidden="true"></canvas>
+    <details class="chart-table"><summary>View chart data as a table</summary>${table(data.headers, plot.rows)}</details>` : data.kind === 'bars' ? `
     <div class="chart" aria-hidden="true" style="--step:${100 * data.step / data.max}%">
       <div class="axis"><span>${data.unit}</span><div class="axis-ticks">${ticks.map(tick => `<span>${tick}</span>`).join('')}</div></div>
       ${data.rows.map(([label, ...values]) => `<div class="bar-row"><span class="bar-label">${html(label)}</span><div class="bars">
@@ -298,6 +302,9 @@ function prompt(question) {
 }
 
 function renderDiagrams() {
+  document.querySelectorAll('canvas[data-plot]').forEach(canvas => {
+    drawPlot(canvas, plotFor(DATA_SETS[canvas.dataset.plot]))
+  })
   document.querySelectorAll('canvas[data-diagram]').forEach(canvas => {
     const { kind } = BY_ID[canvas.dataset.diagram].diagram
     const pen = canvas.getContext('2d')
@@ -591,6 +598,7 @@ function openDialog(title, content) {
 
 function showSources() {
   openDialog('Research &amp; sources', `<p>The published test structure, sample questions, diagnostic categories, math conventions, and calculator guidance informed the practice experience. The bank contains ${QUESTIONS.length} original problems, including ${challengeCount} Challenge questions and ${Object.keys(DATA_SETS).length} shared data sets.</p>
+    <p>The November 2026 review added original equivalents informed by ETS’s public materials. The new data sets cover line graphs, circle graphs, box plots, scatterplots, and histograms.</p>
     <p>Adaptive practice routes a Section 1 raw correct count of 0–5, 6–8, or 9–12 to foundation, standard, or advanced difficulty. Advanced sections can include Challenge questions. Challenge mode uses the harder bank for both sections. The practice score gives one point per fully correct answer.</p>
     <ul>${sources.map(([name, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${name}</a></li>`).join('')}</ul>`)
 }

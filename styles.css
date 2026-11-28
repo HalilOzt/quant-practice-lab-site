@@ -156,6 +156,7 @@ h1, h2, h3, p { margin: 0; }
 .chart-legend i { display: inline-block; height: 9px; width: 9px; border-radius: 2px; margin-right: 5px; background: #6b55d8; }
 .chart-legend span:nth-child(2) i { background: #177c8c; }
 .chart-table { margin-top: 12px; color: var(--muted); }
+.plot-image { display: block; width: 100%; height: auto; margin-top: 7px; }
 .chart-table summary { cursor: pointer; color: var(--accent-dark); font-size: .85rem; font-weight: 650; }
 .diagram { display: inline-grid; max-width: 100%; justify-items: center; margin: 16px 0 0; }
 .diagram canvas { max-width: 100%; height: auto; }
